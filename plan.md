@@ -225,7 +225,7 @@ def woebin_adj(
 ) -> dict[str, pl.DataFrame]:
     """
     Manually adjust bins by re-running woebin with user-defined breakpoints.
-    breaks_list example: {"age": [^1][^2][^3], "income": }
+    breaks_list example: {"age": [25, 35, 45, 55], "income": [30000, 50000, 75000]}
     """
 ```
 
@@ -500,7 +500,7 @@ Implement modules in this sequence to enable incremental testing:
 - Do NOT call `.collect()` inside lazy pipeline functions — only at boundaries
 - Do NOT use Python `for` loops over rows — always use Polars expressions
 - All `pl.col().map_elements()` calls must specify `return_dtype` explicitly
-- All sklearn transformers must implement `get_params()` and `set_params()` correctly (inherited from `BaseEstimator`)
+- All sklearn transformers must implement `get_params()` and `set_params()` correctly (inherited from `BaseEstimator` and `TransformerMixin`)
 ````
 
 

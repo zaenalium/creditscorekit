@@ -17,6 +17,7 @@ def impute_missing(
     strategy: Literal["median", "mean", "mode", "constant", "woe_group"] = "median",
     fill_value: float | str | None = None,
     columns: list[str] | None = None,
+    y: str | None = None,
 ) -> pl.LazyFrame:
     """
     Impute missing values using Polars lazy expressions.
@@ -36,6 +37,24 @@ def impute_missing(
             if fill_value is None:
                 raise ValueError("fill_value must be provided for constant strategy")
             expr = pl.col(col).fill_null(fill_value)
+        elif strategy == "woe_group":
+            if y is None:
+                raise ValueError("y (target column name) must be provided for woe_group strategy")
+
+            # Calculate WOE for missing group
+            total_good = pl.col(y).eq(0).sum()
+            total_bad = pl.col(y).eq(1).sum()
+
+            missing_good = pl.col(y).filter(pl.col(col).is_null()).eq(0).sum()
+            missing_bad = pl.col(y).filter(pl.col(col).is_null()).eq(1).sum()
+
+            # Laplace smoothing
+            good_distr = (missing_good + 0.5) / (total_good + 1)
+            bad_distr = (missing_bad + 0.5) / (total_bad + 1)
+
+            woe_missing = (bad_distr / good_distr).log()
+
+            expr = pl.col(col).fill_null(woe_missing)
         else:
             raise ValueError(f"Unknown imputation strategy: {strategy}")
 
@@ -51,7 +70,7 @@ class MissingImputer(BaseEstimator, TransformerMixin):
 
     def __init__(
         self,
-        strategy: Literal["median", "mean", "mode", "constant"] = "median",
+        strategy: Literal["median", "mean", "mode", "constant", "woe_group"] = "median",
         fill_value: float | str | None = None,
         columns: list[str] | None = None,
     ):
@@ -65,6 +84,15 @@ class MissingImputer(BaseEstimator, TransformerMixin):
         X = ensure_lazyframe(X)
         self.feature_names_in_ = validate_input_columns(X, self.columns, numeric_only=True)
 
+        if self.strategy == "woe_group":
+            if y is None:
+                raise ValueError("y must be provided for woe_group strategy")
+
+            if not isinstance(y, pl.Series):
+                y = pl.Series(name="_target_", values=y)
+
+            X = X.with_columns(y.alias("_target_"))
+
         agg_exprs = []
         for col in self.feature_names_in_:
             if self.strategy == "median":
@@ -76,6 +104,18 @@ class MissingImputer(BaseEstimator, TransformerMixin):
             elif self.strategy == "constant":
                 self.fill_stats_[col] = self.fill_value
                 continue
+            elif self.strategy == "woe_group":
+                # Calculate WOE for missing group during fit
+                total_good = pl.col("_target_").eq(0).sum()
+                total_bad = pl.col("_target_").eq(1).sum()
+
+                missing_good = pl.col("_target_").filter(pl.col(col).is_null()).eq(0).sum()
+                missing_bad = pl.col("_target_").filter(pl.col(col).is_null()).eq(1).sum()
+
+                woe_missing = ((missing_bad + 0.5) / (total_bad + 1)) / (
+                    (missing_good + 0.5) / (total_good + 1)
+                )
+                agg_exprs.append(woe_missing.log().alias(col))
             else:
                 raise ValueError(f"Unknown strategy: {self.strategy}")
 
