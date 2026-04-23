@@ -1,0 +1,5 @@
+name,rows,size_mb,generate_s,impute_missing_s,cap_outliers_s,woebin_s,woebin_ply_s,iv_filter_s,logistic_regression_s,scorecard_build_s,scorecard_apply_s,total_pipeline_s
+10MB,100000,8.29,0.19,0.05,0.03,0.47,0.15,0.0002,0.17,0.0102,0.09,0.97
+50MB,500000,41.46,1.25,0.12,0.14,1.81,0.71,0.0002,1.46,0.013,0.26,4.51
+100MB,1000000,82.92,3.13,0.23,0.36,2.05,1.88,0.0001,2.13,0.0301,0.57,7.25
+500MB,5000000,414.61,20.69,0.52,2.3,6.7,9.49,0.0007,8.12,0.0295,1.9,29.06
