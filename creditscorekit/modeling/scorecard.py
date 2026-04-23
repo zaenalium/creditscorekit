@@ -23,15 +23,21 @@ def scorecard(
         raise ValueError(
             "Model must have coef_ and intercept_ attributes (sklearn LogisticRegression compatible)"
         )
-    if not hasattr(model, "feature_names_in_"):
-        raise ValueError("Model must have feature_names_in_ attribute (fitted sklearn model)")
+
+    # Use xcolumns if provided, otherwise use feature_names_in_
+    if xcolumns is None:
+        if not hasattr(model, "feature_names_in_"):
+            raise ValueError(
+                "Model must have feature_names_in_ attribute OR xcolumns must be provided explicitly"
+            )
+        xcolumns = model.feature_names_in_
     """
     Convert logistic regression coefficients to integer scorecard points.
     """
     factor = pdo / math.log(2)
     offset = points0 - factor * math.log(odds0)
 
-    coef_dict = dict(zip(model.feature_names_in_, model.coef_[0]))
+    coef_dict = dict(zip(xcolumns, model.coef_[0]))
     intercept = model.intercept_[0]
     n_features = len(coef_dict)
 
@@ -78,15 +84,15 @@ def scorecard_ply(
         point_expr = (
             pl.col(feat)
             .cast(str)
-            .replace(point_map, default=0)
+            .replace_strict(point_map, default=0)
             .cast(pl.Int32)
-            .alias(f"{feat}_points")
+            .alias(f"{feat}_score")
         )
         point_exprs.append(point_expr)
 
     total_expr = pl.sum_horizontal(point_exprs) + card["basepoints"]["points"][0]
 
     if only_total_score:
-        return df.with_columns(total_expr.alias("credit_score"))
+        return df.with_columns(total_expr.alias("score"))
     else:
-        return df.with_columns(point_exprs).with_columns(total_expr.alias("credit_score"))
+        return df.with_columns(point_exprs).with_columns(total_expr.alias("score"))
